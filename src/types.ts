@@ -7,8 +7,34 @@ export type TileKind =
   | 'coin'
   | 'amp'
   | 'respin'
-  | 'luck'
-  | 'jackpot';
+  | 'mystery';
+
+export type MachineVariantId = 'classic' | 'fury' | 'greed' | 'bastion' | 'imperial';
+
+export interface MachineVariantDef {
+  id: MachineVariantId;
+  name: string;
+  shortTag: string;
+  accent: string;
+  crtBg: string;
+  bulbColor: string;
+  passiveDesc: string;
+  surpriseBonus: number; // extra chance (0..1) to trigger surprise Train / Scatter on any spin!
+  extraSpins?: number;
+  atkMult?: number;
+  defHealMult?: number;
+  goldMult?: number;
+  allMult?: number;
+  swapRemove?: TileKind[];
+  swapAdd?: TileKind[];
+}
+
+export type EnemySkillId =
+  | 'double_steal'
+  | 'acid_shell'
+  | 'shield_slam'
+  | 'soul_drain'
+  | 'furnace_overload';
 
 export interface TileDef {
   kind: TileKind;
@@ -39,13 +65,13 @@ export interface EnemyDef {
   atk: number;
   armor: number;
   bounty: number;
-  traitName: string;
-  traitDesc: string;
+  skillId: EnemySkillId;
+  skillName: string;
+  skillCooldown: number;
+  skillDesc: string;
   isBoss?: boolean;
   thorns?: number;
   startShield?: number;
-  lifesteal?: number;
-  enrageEvery?: number;
 }
 
 export type EquipSlot = 'weapon' | 'armor' | 'mod';
@@ -92,13 +118,32 @@ export interface HexDef {
   desc: string;
 }
 
+export type MapNodeType = 'machine' | 'battle' | 'elite' | 'shop' | 'altar' | 'boss';
+
+export interface MapNode {
+  id: string;
+  act: 1 | 2 | 3;
+  col: number;
+  row: number; // 0..2 vertical lane
+  x: number;   // virtual x on parchment map
+  y: number;   // virtual y on parchment map
+  type: MapNodeType;
+  label: string;
+  enemyIdx?: number; // maps into ENEMIES array for battle/elite/boss
+  machineVariant?: MachineVariantId;
+  nextIds: string[];
+  visited: boolean;
+}
+
 export type GamePhase =
   | 'title'
-  | 'prep'
+  | 'map'
+  | 'machine'
   | 'spinning'
   | 'slap_window'
   | 'resolving'
   | 'battle'
+  | 'shop'
   | 'hex_pick'
   | 'victory'
   | 'defeat';

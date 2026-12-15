@@ -815,6 +815,189 @@ export function drawEmbeddedArcadeButton(
 }
 
 /**
+ * Draws a sunken cast-iron & tarnished-brass control deck faceplate flush-mounted
+ * onto the Mary cabinet console, housing all 4 backlit mechanical push-keys cleanly.
+ */
+export function drawArcadeControlFaceplate(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+
+  // Recessed shadow groove in mahogany deck
+  ctx.fillStyle = '#090506';
+  ctx.fillRect(rx - 2, ry - 2, rw + 4, rh + 5);
+
+  // Brushed antique-brass bevel trim
+  ctx.fillStyle = '#6e5230';
+  ctx.fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
+  ctx.fillStyle = '#a8814a';
+  ctx.fillRect(rx, ry - 1, rw, 1);
+
+  // Dark textured cast-iron faceplate body
+  const pat = getDitherPattern(ctx, 'deck_plate', '#171316', '#1e191d', '#100d10', 'stone');
+  ctx.fillStyle = pat ?? '#171316';
+  ctx.fillRect(rx, ry, rw, rh);
+
+  // Inner subtle sunken frame groove
+  ctx.fillStyle = '#0c090b';
+  ctx.fillRect(rx + 2, ry + 2, rw - 4, 1);
+  ctx.fillStyle = 'rgba(255, 224, 168, 0.08)';
+  ctx.fillRect(rx + 2, ry + rh - 3, rw - 4, 1);
+
+  // Four flush antique-brass mounting screws in corners
+  const screws = [
+    [rx + 3, ry + 3],
+    [rx + rw - 6, ry + 3],
+    [rx + 3, ry + rh - 6],
+    [rx + rw - 6, ry + rh - 6]
+  ];
+  for (const [sx, sy] of screws) {
+    ctx.fillStyle = '#090608';
+    ctx.fillRect(sx, sy, 3, 3);
+    ctx.fillStyle = '#b5884a';
+    ctx.fillRect(sx, sy, 2, 2);
+    ctx.fillStyle = '#e8c780';
+    ctx.fillRect(sx, sy, 1, 1);
+  }
+}
+
+export type ArcadeKeyStyle = 'steel' | 'gold' | 'amber' | 'ruby' | 'emerald' | 'disabled';
+
+/**
+ * Draws an authentic chunky illuminated rectangular Little Mary arcade key-switch
+ * with metallic bezel, 3D vertical keycap travel, and backlit acrylic top reflection.
+ */
+export function drawArcadeKeySwitch(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  style: ArcadeKeyStyle,
+  opts?: { hovered?: boolean; pressed?: boolean; pulse?: number }
+) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const pressed = opts?.pressed ?? false;
+  const hovered = opts?.hovered ?? false;
+  const lift = pressed ? 1 : 4;
+
+  const palettes: Record<
+    ArcadeKeyStyle,
+    { bezel: string; side: string; capA: string; capB: string; lit: string; spec: string; glow: string }
+  > = {
+    steel: {
+      bezel: '#5e5347',
+      side: '#17363d',
+      capA: '#24525c',
+      capB: '#2d6370',
+      lit: '#4c8e9c',
+      spec: '#a8dbe6',
+      glow: '#78c6d6'
+    },
+    gold: {
+      bezel: '#6e5736',
+      side: '#4d3614',
+      capA: '#7a5822',
+      capB: '#8f6829',
+      lit: '#bd8f3e',
+      spec: '#f2d99b',
+      glow: '#e0b85c'
+    },
+    amber: {
+      bezel: '#734b28',
+      side: '#592912',
+      capA: '#96471c',
+      capB: '#b05723',
+      lit: '#d97a36',
+      spec: '#ffd29e',
+      glow: '#f09446'
+    },
+    ruby: {
+      bezel: '#7a4538',
+      side: '#4f1519',
+      capA: '#8a2229',
+      capB: '#a62b33',
+      lit: '#cf4248',
+      spec: '#f7b5b2',
+      glow: '#e65a55'
+    },
+    emerald: {
+      bezel: '#4b6b52',
+      side: '#144028',
+      capA: '#20633e',
+      capB: '#297a4d',
+      lit: '#45a86f',
+      spec: '#b8f0cd',
+      glow: '#6bd998'
+    },
+    disabled: {
+      bezel: '#363033',
+      side: '#181417',
+      capA: '#262124',
+      capB: '#2c262a',
+      lit: '#363034',
+      spec: '#4f474c',
+      glow: '#000000'
+    }
+  };
+  const pal = palettes[style];
+
+  // 1. Sunken dark key socket cutout
+  ctx.fillStyle = '#070506';
+  ctx.fillRect(rx - 2, ry - 1, rw + 4, rh + 3);
+
+  // 2. Metallic mounting bezel flush with faceplate
+  ctx.fillStyle = hovered && style !== 'disabled' ? '#b89056' : pal.bezel;
+  ctx.fillRect(rx - 1, ry, rw + 2, rh + 1);
+  ctx.fillStyle = '#0e0a0c';
+  ctx.fillRect(rx, ry + 1, rw, rh - 1);
+
+  // Subtle backlit halo when active/pulsing or hovered
+  if (style !== 'disabled' && (hovered || (opts?.pulse ?? 0) > 0.15)) {
+    ctx.save();
+    ctx.globalAlpha = hovered ? 0.28 : 0.1 + (opts?.pulse ?? 0) * 0.16;
+    ctx.fillStyle = pal.glow;
+    ctx.fillRect(rx - 2, ry - lift - 1, rw + 4, rh + 2);
+    ctx.restore();
+  }
+
+  // 3. Keycap 3D lower vertical skirt (gives unmistakable physical press depth!)
+  const topY = ry - lift + 2;
+  ctx.fillStyle = '#090608';
+  ctx.fillRect(rx, topY, rw, rh - 2 + lift);
+  ctx.fillStyle = pal.side;
+  ctx.fillRect(rx + 1, topY + 2, rw - 2, rh - 5 + lift);
+
+  // 4. Illuminated backlit acrylic keycap face (pixel-dithered, never flat!)
+  const capH = rh - 5;
+  const pat = getDitherPattern(ctx, `key_${style}`, pal.capA, pal.capB, pal.side, 'bayer');
+  ctx.fillStyle = pat ?? pal.capA;
+  ctx.fillRect(rx + 1, topY + 1, rw - 2, capH);
+
+  // Recessed inner glowing acrylic lens
+  ctx.fillStyle = pal.lit;
+  ctx.fillRect(rx + 3, topY + 2, rw - 6, Math.max(4, capH - 4));
+  ctx.fillStyle = pat ?? pal.capB;
+  ctx.fillRect(rx + 4, topY + 4, rw - 8, Math.max(2, capH - 7));
+
+  // Crisp top-edge glass specular bar
+  ctx.fillStyle = pal.spec;
+  ctx.fillRect(rx + 3, topY + 2, rw - 6, 1);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.fillRect(rx + 4, topY + 3, Math.round((rw - 8) * 0.55), 1);
+}
+
+/**
  * Draws a sunken smoked-glass retro 7-segment LED counter bezel inside the machine center
  */
 export function drawLedDisplayWell(
@@ -839,4 +1022,520 @@ export function drawLedDisplayWell(
   // Subtle smoked glass reflection line
   ctx.fillStyle = 'rgba(255, 220, 200, 0.08)';
   ctx.fillRect(rx + 3, ry + 3, rw - 6, 1);
+}
+
+/**
+ * Draws a single sleek, architectural dark-iron & tarnished-bronze top cornice bar
+ * to replace fragmented floating HUD boxes with a cohesive, breathable layout.
+ */
+export function drawTopCorniceBar(ctx: CanvasRenderingContext2D, w: number, h = 32) {
+  // Subtle cast drop shadow into the dungeon room
+  ctx.fillStyle = 'rgba(4, 2, 6, 0.58)';
+  ctx.fillRect(0, h, w, 4);
+  ctx.fillStyle = 'rgba(4, 2, 6, 0.25)';
+  ctx.fillRect(0, h + 4, w, 4);
+
+  // Main dithered dark cast-iron bar
+  const pat = getDitherPattern(ctx, 'cornice_iron', '#161216', '#1c171d', '#100d11', 'stone');
+  ctx.fillStyle = pat ?? '#161216';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle vertical ornamental dividers flanking the center room title
+  const midL = Math.round(w / 2) - 86;
+  const midR = Math.round(w / 2) + 86;
+  ctx.fillStyle = '#0a0709';
+  ctx.fillRect(midL, 4, 1, h - 8);
+  ctx.fillRect(midR, 4, 1, h - 8);
+  ctx.fillStyle = '#5c462e';
+  ctx.fillRect(midL + 1, 5, 1, h - 10);
+  ctx.fillRect(midR - 1, 5, 1, h - 10);
+
+  // Aged bronze lower molding line with broken highlight dashes (handcrafted, not sterile)
+  ctx.fillStyle = '#090608';
+  ctx.fillRect(0, h - 1, w, 1);
+  ctx.fillStyle = '#694e32';
+  ctx.fillRect(0, h - 2, w, 1);
+  ctx.fillStyle = '#a8814f';
+  ctx.fillRect(14, h - 2, 120, 1);
+  ctx.fillRect(midL + 14, h - 2, 144, 1);
+  ctx.fillRect(w - 134, h - 2, 120, 1);
+
+  // Tiny antique brass rivets near edges & center shoulders
+  const rivets = [8, midL - 8, midR + 6, w - 10];
+  for (const rx of rivets) {
+    ctx.fillStyle = '#0b0708';
+    ctx.fillRect(rx, h - 7, 2, 2);
+    ctx.fillStyle = '#c49652';
+    ctx.fillRect(rx, h - 7, 1, 1);
+  }
+}
+
+/**
+ * Renders 3-layer atmospheric depth separation over the dungeon brick background:
+ * cools and softens far brick walls while spotlighting foreground characters / cabinet.
+ */
+export function drawAtmosphericDepth(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  mode: 'battle' | 'machine' | 'shop' | 'altar',
+  time: number
+) {
+  // 1. Cool midnight haze pushes the busy stone brick wall cleanly into the background
+  ctx.fillStyle = mode === 'altar' ? 'rgba(8, 16, 18, 0.44)' : 'rgba(12, 10, 22, 0.34)';
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. Soft stepped peripheral vignette (frames the focal stage cleanly without heavy borders)
+  ctx.fillStyle = 'rgba(5, 3, 7, 0.42)';
+  ctx.fillRect(0, 32, 34, h - 32);
+  ctx.fillRect(w - 34, 32, 34, h - 32);
+  ctx.fillRect(0, h - 26, w, 26);
+
+  // 3. Focused volumetric light pools on the oak floorboards for clear figure-ground separation
+  const flicker = Math.sin(time * 8.5) * 0.018;
+  if (mode === 'machine') {
+    // Warm amber spotlight beam down onto the central stone archway & Mary cabinet
+    ctx.fillStyle = `rgba(255, 198, 92, ${0.075 + flicker})`;
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - 70, 32);
+    ctx.lineTo(w / 2 + 70, 32);
+    ctx.lineTo(w / 2 + 150, 365);
+    ctx.lineTo(w / 2 - 150, 365);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(255, 180, 74, ${0.11 + flicker})`;
+    ctx.beginPath();
+    ctx.ellipse(w / 2, 346, 145, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mode === 'battle') {
+    // Dual opposing pools under Hero (warm amber) & Monster (cursed emerald)
+    ctx.fillStyle = `rgba(255, 168, 66, ${0.11 + flicker})`;
+    ctx.beginPath();
+    ctx.ellipse(246, 356, 115, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(74, 240, 152, ${0.085 - flicker * 0.6})`;
+    ctx.beginPath();
+    ctx.ellipse(522, 356, 115, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mode === 'altar') {
+    ctx.fillStyle = `rgba(78, 245, 162, ${0.09 + flicker})`;
+    ctx.beginPath();
+    ctx.ellipse(w / 2, 235, 190, 95, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = `rgba(245, 184, 78, ${0.08 + flicker})`;
+    ctx.beginPath();
+    ctx.ellipse(w / 2, 245, 210, 105, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Draws a weathered, hand-torn dark-parchment dungeon route map pinned onto a dark wooden desk.
+ */
+export function drawParchmentMapScroll(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  time: number
+) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+
+  // Dark candlelit mahogany tabletop around scroll
+  const deskPat = getDitherPattern(ctx, 'map_desk', '#140d0b', '#1a110e', '#0d0807', 'wood');
+  ctx.fillStyle = deskPat ?? '#140d0b';
+  ctx.fillRect(0, 32, 768, 400);
+
+  // Subtle warm top-left desk candle glow
+  const cf = Math.sin(time * 9) * 0.015;
+  ctx.fillStyle = `rgba(255, 178, 72, ${0.06 + cf})`;
+  ctx.beginPath();
+  ctx.ellipse(120, 90, 190, 120, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Trace organic torn/deckled parchment silhouette
+  const traceScroll = (ins = 0) => {
+    const x0 = rx + ins;
+    const y0 = ry + ins;
+    const x1 = rx + rw - ins;
+    const y1 = ry + rh - ins;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 8, y0 + 2);
+    // Top torn deckled edge
+    for (let sx = x0 + 24; sx < x1 - 20; sx += 26) {
+      const jitter = ((sx * 13) % 5) - 2;
+      ctx.lineTo(sx, y0 + jitter);
+    }
+    ctx.lineTo(x1 - 6, y0 + 1);
+    ctx.lineTo(x1 - 1, y0 + 9);
+    // Right torn edge
+    for (let sy = y0 + 26; sy < y1 - 20; sy += 28) {
+      const jitter = ((sy * 17) % 5) - 2;
+      ctx.lineTo(x1 + jitter, sy);
+    }
+    ctx.lineTo(x1 - 2, y1 - 7);
+    ctx.lineTo(x1 - 9, y1 - 1);
+    // Bottom torn edge
+    for (let sx = x1 - 26; sx > x0 + 20; sx -= 28) {
+      const jitter = ((sx * 19) % 5) - 2;
+      ctx.lineTo(sx, y1 + jitter);
+    }
+    ctx.lineTo(x0 + 7, y1 - 2);
+    ctx.lineTo(x0 + 1, y1 - 10);
+    // Left torn edge
+    for (let sy = y1 - 26; sy > y0 + 20; sy -= 26) {
+      const jitter = ((sy * 11) % 5) - 2;
+      ctx.lineTo(x0 + jitter, sy);
+    }
+    ctx.closePath();
+  };
+
+  // Heavy desk drop shadow under parchment
+  ctx.save();
+  ctx.translate(4, 6);
+  traceScroll(0);
+  ctx.fillStyle = 'rgba(4, 2, 4, 0.72)';
+  ctx.fill();
+  ctx.restore();
+
+  // Dark burnt-ink outer deckled edge
+  traceScroll(0);
+  ctx.fillStyle = '#120d09';
+  ctx.fill();
+
+  // Weathered aged-leather/parchment rim
+  traceScroll(2);
+  ctx.fillStyle = '#4f3e2c';
+  ctx.fill();
+
+  // Rich dithered aged dark-parchment body (low glare, high contrast for bright medallions!)
+  const parchPat = getDitherPattern(ctx, 'map_parch', '#261f18', '#2c241b', '#201913', 'bayer');
+  traceScroll(4);
+  ctx.fillStyle = parchPat ?? '#261f18';
+  ctx.fill();
+
+  // Delicate double-ink cartographer border with graduated scale ticks (authentic antique atlas!)
+  ctx.strokeStyle = 'rgba(156, 126, 86, 0.36)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(rx + 12.5, ry + 12.5, rw - 25, rh - 25);
+  ctx.strokeStyle = 'rgba(156, 126, 86, 0.16)';
+  ctx.strokeRect(rx + 16.5, ry + 16.5, rw - 33, rh - 33);
+
+  // Fine antique map ruler graduation ticks along top & left margins
+  ctx.fillStyle = 'rgba(156, 126, 86, 0.28)';
+  for (let tx = rx + 26; tx < rx + rw - 26; tx += 18) {
+    ctx.fillRect(tx, ry + 13, 1, (tx - rx) % 36 === 0 ? 4 : 2);
+  }
+
+  // Three Architectural Subterranean Chambers etched directly into the parchment ink!
+  const act1End = rx + 258; // between Col 3 (248) and Col 4 (314)
+  const act2End = rx + 450; // between Col 6 (440) and Col 7 (506)
+  const stripY = ry + rh - 52;
+  const mapMidY = ry + 168;
+
+  ctx.save();
+  // Clip landmarks cleanly inside the inner atlas field
+  ctx.beginPath();
+  ctx.rect(rx + 17, ry + 17, rw - 34, stripY - (ry + 17));
+  ctx.clip();
+
+  // Subtle cavern topographic elevation contours (organic curved cavern boundaries, not straight boxes!)
+  ctx.strokeStyle = 'rgba(148, 118, 82, 0.13)';
+  ctx.lineWidth = 1;
+  for (let ring = 0; ring < 3; ring++) {
+    ctx.beginPath();
+    ctx.moveTo(rx + 18, ry + 52 + ring * 12);
+    ctx.bezierCurveTo(
+      rx + 210, ry + 34 + ring * 10,
+      rx + 360, ry + 66 + ring * 10,
+      rx + rw - 18, ry + 42 + ring * 12
+    );
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(rx + 18, stripY - 20 - ring * 11);
+    ctx.bezierCurveTo(
+      rx + 230, stripY - 8 - ring * 10,
+      rx + 420, stripY - 32 - ring * 10,
+      rx + rw - 18, stripY - 16 - ring * 11
+    );
+    ctx.stroke();
+  }
+
+  // LANDMARK 1 (Act I · 锈铁前厅): Etched Gothic Entry Archway & Stone Descent Steps
+  ctx.strokeStyle = 'rgba(182, 144, 92, 0.2)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(rx + 44, mapMidY, 46, -Math.PI * 0.55, Math.PI * 0.55);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(rx + 44, mapMidY, 56, -Math.PI * 0.45, Math.PI * 0.45);
+  ctx.stroke();
+  // Etched stone stairs radiating from Entrance
+  for (let st = 0; st < 4; st++) {
+    ctx.fillStyle = 'rgba(166, 132, 86, 0.16)';
+    ctx.fillRect(rx + 26 + st * 5, mapMidY - 12 + st * 3, 2, 24 - st * 6);
+  }
+
+  // LANDMARK 2 (Act II · 齿轮赌场): Interlocking Hand-Etched Clockwork Gears (slow mechanical turn!)
+  const drawEtchedGear = (gx: number, gy: number, r: number, teeth: number, angle: number, alpha: number) => {
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(angle);
+    ctx.strokeStyle = `rgba(148, 178, 192, ${alpha})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+    ctx.stroke();
+    // Spokes
+    for (let s = 0; s < 4; s++) {
+      const a = (s * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r * 0.2, Math.sin(a) * r * 0.2);
+      ctx.lineTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55);
+      ctx.stroke();
+    }
+    // Gear teeth
+    for (let t = 0; t < teeth; t++) {
+      const a = (t / teeth) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.lineTo(Math.cos(a) * (r + 5), Math.sin(a) * (r + 5));
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+  drawEtchedGear(rx + 354, mapMidY - 8, 52, 16, time * 0.04, 0.15);
+  drawEtchedGear(rx + 408, mapMidY + 56, 28, 10, -time * 0.075, 0.14);
+  drawEtchedGear(rx + 296, mapMidY - 62, 22, 8, -time * 0.09, 0.13);
+
+  // LANDMARK 3 (Act III · 深渊熔炉): Converging Abyssal Crucible Rays & Warm Ember Hearth
+  const bossX = rx + 672;
+  const bossY = mapMidY;
+  ctx.fillStyle = 'rgba(176, 48, 42, 0.12)';
+  ctx.beginPath();
+  ctx.ellipse(bossX, bossY, 104, 86, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(204, 96, 72, 0.18)';
+  ctx.lineWidth = 1;
+  for (const rad of [38, 62, 88]) {
+    ctx.beginPath();
+    ctx.arc(bossX, bossY, rad, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let ray = 0; ray < 12; ray++) {
+    const a = (ray / 12) * Math.PI * 2 + 0.13;
+    ctx.beginPath();
+    ctx.moveTo(bossX + Math.cos(a) * 32, bossY + Math.sin(a) * 32);
+    ctx.lineTo(bossX + Math.cos(a) * 78, bossY + Math.sin(a) * 78);
+    ctx.stroke();
+  }
+
+  // Carved Architectural Gateway Pillars separating Act I | Act II | Act III
+  for (const divX of [act1End, act2End]) {
+    ctx.strokeStyle = 'rgba(168, 134, 88, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(divX + 0.5, ry + 42);
+    ctx.lineTo(divX + 0.5, stripY - 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Small engraved diamond ornament at top & bottom of each Act Gateway
+    ctx.fillStyle = 'rgba(196, 156, 96, 0.42)';
+    for (const oy of [ry + 40, stripY - 8]) {
+      ctx.beginPath();
+      ctx.moveTo(divX + 0.5, oy - 4);
+      ctx.lineTo(divX + 4.5, oy);
+      ctx.lineTo(divX + 0.5, oy + 4);
+      ctx.lineTo(divX - 3.5, oy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // Horizontal ornamental separator above the bottom Cartographer Inspector Strip
+  ctx.fillStyle = '#100b09';
+  ctx.fillRect(rx + 14, stripY, rw - 28, 1);
+  ctx.fillStyle = 'rgba(168, 130, 82, 0.38)';
+  ctx.fillRect(rx + 14, stripY + 1, rw - 28, 1);
+  ctx.fillStyle = '#18120f';
+  ctx.fillRect(rx + 14, stripY + 2, rw - 28, 36);
+
+  // Antique brass corner book-clasps (hand-forged L brackets instead of tiny dots)
+  const corners = [
+    [rx + 12, ry + 12, 1, 1],
+    [rx + rw - 13, ry + 12, -1, 1],
+    [rx + 12, ry + rh - 13, 1, -1],
+    [rx + rw - 13, ry + rh - 13, -1, -1]
+  ];
+  for (const [cx, cy, dx, dy] of corners) {
+    ctx.fillStyle = '#0c0806';
+    ctx.fillRect(cx - (dx < 0 ? 11 : 1), cy - (dy < 0 ? 3 : 1), 12, 4);
+    ctx.fillRect(cx - (dx < 0 ? 3 : 1), cy - (dy < 0 ? 11 : 1), 4, 12);
+    ctx.fillStyle = '#9e7540';
+    ctx.fillRect(cx - (dx < 0 ? 10 : 0), cy - (dy < 0 ? 2 : 0), 10, 2);
+    ctx.fillRect(cx - (dx < 0 ? 2 : 0), cy - (dy < 0 ? 10 : 0), 2, 10);
+    ctx.fillStyle = '#e0bc72';
+    ctx.fillRect(cx - (dx < 0 ? 2 : 0), cy - (dy < 0 ? 2 : 0), 2, 2);
+  }
+}
+
+/**
+ * Draws a distinct handcrafted cartography seal whose silhouette matches the node type:
+ * - machine: octagonal brass token
+ * - battle: dark-iron heater shield
+ * - elite: pointed crimson diamond crest
+ * - altar: arcane rhombus rune-stone
+ * - shop: notched tavern coin medallion
+ * - boss: ornate crowned double-ring Furnace Medallion
+ */
+export function drawMapNodeSeal(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  accent: string,
+  state: 'available' | 'visited' | 'current' | 'locked',
+  hovered: boolean,
+  time: number,
+  nodeType: 'machine' | 'battle' | 'elite' | 'shop' | 'altar' | 'boss' = 'machine'
+) {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+
+  const traceShape = (rad: number, ox = 0, oy = 0) => {
+    const px = x + ox;
+    const py = y + oy;
+    ctx.beginPath();
+    if (nodeType === 'machine') {
+      // Crisp antique octagonal arcade token
+      const c = Math.round(rad * 0.44);
+      ctx.moveTo(px - rad + c, py - rad);
+      ctx.lineTo(px + rad - c, py - rad);
+      ctx.lineTo(px + rad, py - rad + c);
+      ctx.lineTo(px + rad, py + rad - c);
+      ctx.lineTo(px + rad - c, py + rad);
+      ctx.lineTo(px - rad + c, py + rad);
+      ctx.lineTo(px - rad, py + rad - c);
+      ctx.lineTo(px - rad, py - rad + c);
+      ctx.closePath();
+    } else if (nodeType === 'battle') {
+      // Pointed medieval heater shield
+      ctx.moveTo(px - rad + 2, py - rad + 1);
+      ctx.lineTo(px + rad - 2, py - rad + 1);
+      ctx.lineTo(px + rad, py - rad + 4);
+      ctx.lineTo(px + rad - 1, py + Math.round(rad * 0.25));
+      ctx.lineTo(px, py + rad + 2);
+      ctx.lineTo(px - rad + 1, py + Math.round(rad * 0.25));
+      ctx.lineTo(px - rad, py - rad + 4);
+      ctx.closePath();
+    } else if (nodeType === 'elite') {
+      // Sharp horned diamond seal
+      ctx.moveTo(px, py - rad - 3);
+      ctx.lineTo(px + rad + 2, py);
+      ctx.lineTo(px, py + rad + 3);
+      ctx.lineTo(px - rad - 2, py);
+      ctx.closePath();
+    } else if (nodeType === 'altar') {
+      // Chamfered tall rune-rhombus
+      ctx.moveTo(px, py - rad - 2);
+      ctx.lineTo(px + rad - 1, py - 3);
+      ctx.lineTo(px + rad - 1, py + 3);
+      ctx.lineTo(px, py + rad + 2);
+      ctx.lineTo(px - rad + 1, py + 3);
+      ctx.lineTo(px - rad + 1, py - 3);
+      ctx.closePath();
+    } else {
+      // Shop medallion or Boss Furnace Crown circle
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+    }
+  };
+
+  // Gentle breathing focus ring for available next choices (restrained, warm)
+  if (state === 'available') {
+    const pulse = 0.5 + Math.sin(time * 4.2) * 0.5;
+    ctx.save();
+    ctx.globalAlpha = hovered ? 0.42 : 0.14 + pulse * 0.16;
+    traceShape(r + (hovered ? 5 : 3));
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Boss ornate outer compass rays
+  if (nodeType === 'boss') {
+    ctx.save();
+    ctx.strokeStyle = state === 'available' ? '#e89872' : 'rgba(186, 98, 78, 0.55)';
+    ctx.lineWidth = 1.5;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * (r + 1), y + Math.sin(a) * (r + 1));
+      ctx.lineTo(x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 6));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Soft parchment drop shadow
+  traceShape(r + 1, 1, 2);
+  ctx.fillStyle = 'rgba(7, 4, 6, 0.68)';
+  ctx.fill();
+
+  // Outer dark ink outline
+  traceShape(r + 1);
+  ctx.fillStyle = '#0c0809';
+  ctx.fill();
+
+  // Carved rim (antique brass / weathered iron / waxed crimson)
+  const rimCol =
+    state === 'available'
+      ? hovered
+        ? '#f5e2a8'
+        : accent
+      : state === 'current'
+        ? '#e8c46a'
+        : state === 'visited'
+          ? '#6e3232'
+          : '#4f4236';
+  traceShape(r);
+  ctx.fillStyle = rimCol;
+  ctx.fill();
+
+  // Inner dithered wax / iron core
+  const coreA =
+    state === 'available'
+      ? '#2b221a'
+      : state === 'visited'
+        ? '#241516'
+        : '#1b1613';
+  const coreB =
+    state === 'available'
+      ? '#362b21'
+      : state === 'visited'
+        ? '#1c1011'
+        : '#15110e';
+  const pat = getDitherPattern(ctx, `seal_${state}`, coreA, coreB, '#100c0b', 'bayer');
+  traceShape(r - 2);
+  ctx.fillStyle = pat ?? coreA;
+  ctx.fill();
+
+  // Subtle top highlight glint on rim
+  if (state === 'available' || state === 'current') {
+    ctx.fillStyle = 'rgba(255, 240, 200, 0.45)';
+    ctx.fillRect(x - Math.round(r * 0.35), y - r + 1, Math.max(4, Math.round(r * 0.7)), 1);
+  }
 }

@@ -51,6 +51,20 @@ export class CrispTextLayer {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
+  /**
+   * Clears any underlying text inside a virtual-space rectangle so floating
+   * tooltips, banners, and modal plaques NEVER have lower-layer text bleeding through!
+   */
+  public clearRect(vx: number, vy: number, vw: number, vh: number) {
+    const s = this.scale;
+    this.ctx.clearRect(
+      Math.floor(vx * s) - 2,
+      Math.floor(vy * s) - 2,
+      Math.ceil(vw * s) + 4,
+      Math.ceil(vh * s) + 4
+    );
+  }
+
   public text(str: string, vx: number, vy: number, opts?: CrispTextOpts) {
     const ctx = this.ctx;
     const s = this.scale;

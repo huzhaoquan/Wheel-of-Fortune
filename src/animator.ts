@@ -31,7 +31,20 @@ export interface DustMote {
   phase: number;
 }
 
-type RigAction = 'idle' | 'powerup' | 'attack' | 'ult' | 'hurt' | 'death';
+export type SkillAnimStyle =
+  | 'goblin_double'
+  | 'mimic_acid'
+  | 'sentinel_slam'
+  | 'wraith_drain'
+  | 'boss_overload';
+
+type RigAction = 'idle' | 'powerup' | 'attack' | 'ult' | 'skill' | 'hurt' | 'death';
+
+export interface SkillAnimCallbacks {
+  onCharge?: () => void;
+  onHit1: () => void;
+  onHit2?: () => void;
+}
 
 export class CharacterRig {
   public homeX: number;
@@ -46,6 +59,12 @@ export class CharacterRig {
   public attackTargetX = 0;
   public impactFired = false;
   public onImpact?: () => void;
+
+  // Tailored multi-phase skill choreography state
+  public skillStyle: SkillAnimStyle | null = null;
+  public skillChargeFired = false;
+  public skillHit2Fired = false;
+  public skillCallbacks?: SkillAnimCallbacks;
 
   public scaleX = 1;
   public scaleY = 1;
@@ -86,10 +105,14 @@ export class CharacterRig {
     this.afterimages = [];
     this.onImpact = undefined;
     this.impactFired = false;
+    this.skillStyle = null;
+    this.skillChargeFired = false;
+    this.skillHit2Fired = false;
+    this.skillCallbacks = undefined;
   }
 
   public playPowerup(color: string) {
-    if (this.action === 'attack' || this.action === 'ult' || this.action === 'death') return;
+    if (this.action === 'attack' || this.action === 'ult' || this.action === 'skill' || this.action === 'death') return;
     this.action = 'powerup';
     this.actionT = 0;
     this.actionDur = 0.36;
@@ -100,10 +123,38 @@ export class CharacterRig {
   public playAttack(targetX: number, speedMult: number, onImpact: () => void, isUlt = false) {
     this.action = isUlt ? 'ult' : 'attack';
     this.actionT = 0;
-    this.actionDur = (isUlt ? 0.78 : 0.56) / speedMult;
+    this.actionDur = (isUlt ? 0.84 : 0.56) / speedMult;
     this.attackTargetX = targetX;
     this.impactFired = false;
     this.onImpact = onImpact;
+    this.ghostTimer = 0;
+  }
+
+  public playSkill(
+    style: SkillAnimStyle,
+    targetX: number,
+    speedMult: number,
+    callbacks: SkillAnimCallbacks
+  ) {
+    this.action = 'skill';
+    this.skillStyle = style;
+    this.actionT = 0;
+    const baseDur =
+      style === 'goblin_double'
+        ? 0.92
+        : style === 'boss_overload'
+          ? 1.05
+          : style === 'sentinel_slam'
+            ? 0.9
+            : style === 'wraith_drain'
+              ? 0.92
+              : 0.86;
+    this.actionDur = baseDur / speedMult;
+    this.attackTargetX = targetX;
+    this.impactFired = false;
+    this.skillChargeFired = false;
+    this.skillHit2Fired = false;
+    this.skillCallbacks = callbacks;
     this.ghostTimer = 0;
   }
 
@@ -329,6 +380,229 @@ export class CharacterRig {
       return;
     }
 
+    if (this.action === 'skill' && this.skillStyle) {
+      const style = this.skillStyle;
+      const strikeX = this.attackTargetX - this.facing * 48;
+
+      if (style === 'goblin_double') {
+        // Nimble zigzag double-stab blitz + quick midair backhop between hits!
+        if (u < 0.22) {
+          const k = u / 0.22;
+          this.x = this.homeX + (strikeX - this.homeX) * (1 - Math.pow(1 - k, 3));
+          this.y = this.homeY - Math.sin(k * Math.PI) * 14;
+          this.scaleX = 1.22;
+          this.scaleY = 0.84;
+          this.tilt = 0.28 * this.facing;
+          this.pushGhost(dt, spriteW, spriteH, '#ffd24d', 0.022);
+        } else if (u < 0.44) {
+          if (!this.impactFired) {
+            this.impactFired = true;
+            opts?.onDust?.(strikeX, this.homeY, 7);
+            this.skillCallbacks?.onHit1();
+          }
+          // Backhop spring
+          const k = (u - 0.22) / 0.22;
+          const hopX = strikeX - this.facing * 54;
+          this.x = strikeX + (hopX - strikeX) * k;
+          this.y = this.homeY - Math.sin(k * Math.PI) * 28;
+          this.scaleX = 0.9;
+          this.scaleY = 1.14;
+          this.tilt = -0.22 * this.facing;
+        } else if (u < 0.62) {
+          // Second darting lunge!
+          const k = (u - 0.44) / 0.18;
+          const hopX = strikeX - this.facing * 54;
+          this.x = hopX + (strikeX - hopX) * (k * k);
+          this.y = this.homeY - Math.sin(k * Math.PI) * 10;
+          this.scaleX = 1.26;
+          this.scaleY = 0.82;
+          this.tilt = 0.34 * this.facing;
+          this.pushGhost(dt, spriteW, spriteH, '#ff884d', 0.018);
+        } else {
+          if (!this.skillHit2Fired) {
+            this.skillHit2Fired = true;
+            opts?.onDust?.(strikeX, this.homeY, 10);
+            this.skillCallbacks?.onHit2?.();
+          }
+          const k = (u - 0.62) / 0.38;
+          this.x = strikeX + (this.homeX - strikeX) * (1 - Math.pow(1 - k, 2));
+          this.y = this.homeY - Math.sin(k * Math.PI) * 20;
+          this.scaleX = 1;
+          this.scaleY = 1;
+          this.tilt = 0.2 * this.facing * (1 - k);
+        }
+      } else if (style === 'mimic_acid') {
+        // Trembling bloat puff-up -> violent spit launch + emerald shield pop!
+        if (u < 0.38) {
+          const k = u / 0.38;
+          const vib = Math.sin(time * 65) * 2.5 * k;
+          this.x = this.homeX + vib;
+          this.y = this.homeY;
+          this.scaleX = 1 + 0.26 * k;
+          this.scaleY = 1 - 0.18 * k;
+          this.tilt = -0.1 * this.facing * k;
+          this.flashColor = '#4fe08a';
+          this.flashAlpha = 0.25 + k * 0.45;
+          if (k > 0.3 && !this.skillChargeFired) {
+            this.skillChargeFired = true;
+            this.skillCallbacks?.onCharge?.();
+          }
+        } else if (u < 0.56) {
+          if (!this.impactFired) {
+            this.impactFired = true;
+            opts?.onDust?.(this.homeX, this.homeY, 10);
+            this.skillCallbacks?.onHit1();
+          }
+          const k = (u - 0.38) / 0.18;
+          this.x = this.homeX + this.facing * (24 * (1 - k));
+          this.y = this.homeY - Math.sin(k * Math.PI) * 16;
+          this.scaleX = 0.84 + 0.24 * k;
+          this.scaleY = 1.24 - 0.24 * k;
+          this.tilt = 0.24 * this.facing * (1 - k);
+        } else {
+          const k = (u - 0.56) / 0.44;
+          this.x = this.homeX;
+          this.y = this.homeY;
+          this.scaleX = 1 + Math.sin(k * Math.PI * 2) * 0.08 * (1 - k);
+          this.scaleY = 1 - Math.sin(k * Math.PI * 2) * 0.08 * (1 - k);
+          this.tilt = 0;
+        }
+      } else if (style === 'sentinel_slam') {
+        // Fortify brass shield lock -> heavy bulldozer seismic slam!
+        if (u < 0.34) {
+          const k = u / 0.34;
+          if (!this.skillChargeFired) {
+            this.skillChargeFired = true;
+            this.skillCallbacks?.onCharge?.();
+          }
+          this.x = this.homeX - this.facing * 14 * k;
+          this.y = this.homeY - Math.sin(k * Math.PI) * 10;
+          this.scaleX = 1.14;
+          this.scaleY = 0.9 + 0.16 * Math.sin(k * Math.PI);
+          this.tilt = -0.14 * this.facing * k;
+          this.flashColor = '#7be8ff';
+          this.flashAlpha = 0.4 + 0.35 * Math.sin(k * Math.PI);
+        } else if (u < 0.54) {
+          const k = (u - 0.34) / 0.2;
+          const startX = this.homeX - this.facing * 14;
+          this.x = startX + (strikeX - startX) * (k * k);
+          this.y = this.homeY;
+          this.scaleX = 1.24;
+          this.scaleY = 0.86;
+          this.tilt = 0.26 * this.facing;
+          this.pushGhost(dt, spriteW, spriteH, '#7be8ff', 0.02);
+        } else {
+          if (!this.impactFired) {
+            this.impactFired = true;
+            opts?.onDust?.(strikeX, this.homeY, 16);
+            this.skillCallbacks?.onHit1();
+          }
+          const k = (u - 0.54) / 0.46;
+          this.x = strikeX + (this.homeX - strikeX) * (1 - Math.pow(1 - k, 2));
+          this.y = this.homeY - Math.sin(k * Math.PI) * 12;
+          this.scaleX = 1;
+          this.scaleY = 1;
+          this.tilt = 0.2 * this.facing * (1 - k);
+        }
+      } else if (style === 'wraith_drain') {
+        // Spectral high-levitation + phase flicker + beam channel!
+        if (u < 0.32) {
+          const k = u / 0.32;
+          this.x = this.homeX - this.facing * 10 * k;
+          this.y = this.homeY - 34 * k;
+          this.scaleX = 0.92;
+          this.scaleY = 1.16;
+          this.tilt = -0.16 * this.facing * k;
+          this.flashColor = '#c77dff';
+          this.flashAlpha = 0.45 * k;
+          this.pushGhost(dt, spriteW, spriteH, '#c77dff', 0.04);
+          if (k > 0.2 && !this.skillChargeFired) {
+            this.skillChargeFired = true;
+            this.skillCallbacks?.onCharge?.();
+          }
+        } else if (u < 0.72) {
+          if (!this.impactFired) {
+            this.impactFired = true;
+            this.skillCallbacks?.onHit1();
+          }
+          const k = (u - 0.32) / 0.4;
+          this.x = this.homeX + this.facing * 24 + Math.sin(time * 42) * 3;
+          this.y = this.homeY - 34 + Math.sin(k * Math.PI * 3) * 4;
+          this.scaleX = 1.08;
+          this.scaleY = 1.08;
+          this.tilt = 0.14 * this.facing;
+          this.flashColor = '#4aff9d';
+          this.flashAlpha = 0.45;
+          this.pushGhost(dt, spriteW, spriteH, '#4aff9d', 0.035);
+        } else {
+          const k = (u - 0.72) / 0.28;
+          this.x = this.homeX + this.facing * 24 * (1 - k);
+          this.y = this.homeY - 34 * (1 - k);
+          this.scaleX = 1;
+          this.scaleY = 1;
+          this.tilt = 0;
+        }
+      } else if (style === 'boss_overload') {
+        // Super-heated molten swell -> sky-high meteor leap -> furnace hammer slam!
+        if (u < 0.34) {
+          const k = u / 0.34;
+          if (!this.skillChargeFired) {
+            this.skillChargeFired = true;
+            this.skillCallbacks?.onCharge?.();
+          }
+          this.x = this.homeX + Math.sin(time * 72) * 4 * k;
+          this.y = this.homeY;
+          this.scaleX = 1 + 0.22 * k;
+          this.scaleY = 1 + 0.14 * k;
+          this.tilt = -0.14 * this.facing * k;
+          this.flashColor = '#ff5c2b';
+          this.flashAlpha = 0.35 + 0.55 * k;
+        } else if (u < 0.56) {
+          const k = (u - 0.34) / 0.22;
+          this.x = this.homeX + (strikeX - this.homeX) * k;
+          this.y = this.homeY - Math.sin(k * Math.PI) * 82;
+          this.scaleX = 1.12;
+          this.scaleY = 1.12;
+          this.tilt = (0.38 * k - 0.14) * this.facing;
+          this.flashColor = '#ff9838';
+          this.flashAlpha = 0.65;
+          this.pushGhost(dt, spriteW, spriteH, '#ff5c2b', 0.018);
+        } else {
+          if (!this.impactFired) {
+            this.impactFired = true;
+            opts?.onDust?.(strikeX, this.homeY, 22);
+            this.skillCallbacks?.onHit1();
+          }
+          if (u < 0.72) {
+            this.x = strikeX + this.facing * 10;
+            this.y = this.homeY;
+            this.scaleX = 1.28;
+            this.scaleY = 0.78;
+            this.tilt = 0.28 * this.facing;
+          } else {
+            const k = (u - 0.72) / 0.28;
+            this.x = strikeX + (this.homeX - strikeX) * k;
+            this.y = this.homeY - Math.sin(k * Math.PI) * 14;
+            this.scaleX = 1;
+            this.scaleY = 1;
+            this.tilt = 0.28 * this.facing * (1 - k);
+          }
+        }
+      }
+
+      if (u >= 1) {
+        this.action = 'idle';
+        this.skillStyle = null;
+        this.x = this.homeX;
+        this.y = this.homeY;
+        this.scaleX = 1;
+        this.scaleY = 1;
+        this.tilt = 0;
+        opts?.onDust?.(this.homeX, this.homeY, 6);
+      }
+      return;
+    }
+
     if (this.action === 'hurt') {
       // Snappy knockback + squash recoil
       const knock = Math.sin((1 - u) * Math.PI * 0.5) * 24;
@@ -352,6 +626,24 @@ export class CharacterRig {
       this.y = this.homeY - Math.sin(u * Math.PI) * 14 + 10 * ease;
       this.tilt = -0.85 * this.facing * ease;
       this.opacity = Math.max(0, 1 - Math.max(0, (u - 0.25) / 0.75));
+    }
+  }
+
+  private pushGhost(dt: number, spriteW: number, spriteH: number, tint: string, interval: number) {
+    this.ghostTimer -= dt;
+    if (this.ghostTimer <= 0) {
+      this.ghostTimer = interval;
+      this.afterimages.push({
+        x: this.x,
+        y: this.y,
+        w: spriteW,
+        h: spriteH,
+        tilt: this.tilt,
+        scaleX: this.scaleX,
+        scaleY: this.scaleY,
+        alpha: 0.62,
+        tint
+      });
     }
   }
 
